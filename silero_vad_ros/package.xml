@@ -17,7 +17,7 @@
   <depend>std_srvs</depend>
   <depend>audio_common_msgs</depend>
   <depend>onnxruntime_vendor</depend>
-  <depend>silero_vad_hfhub_vendor</depend>
+  <depend>huggingface_hub_cpp</depend>
   <depend>portaudio19-dev</depend>
   <export>
     <build_type>ament_cmake</build_type>

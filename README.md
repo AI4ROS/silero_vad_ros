@@ -1,14 +1,13 @@
 # silero_vad_ros
 
-ROS 2 packages for [Silero VAD](https://github.com/snakers4/silero-vad), using [audio_common](https://github.com/mgonzs13/audio_common) for audio input. This repository provides a reusable VAD node for ASR projects.
+ROS 2 packages for [Silero VAD](https://github.com/snakers4/silero-vad), using [audio_common](https://github.com/mgonzs13/audio_common) for audio input and [huggingface-hub-cpp](https://github.com/AI4ROS/huggingface-hub-cpp) for model downloads. This repository provides a reusable VAD node for ASR projects.
 
 ## Packages
 
 | Package                  | Description                                              |
 | ------------------------ | -------------------------------------------------------- |
-| `silero_vad_ros`         | `silero_vad_node` lifecycle node and Silero VAD iterator |
-| `silero_vad_bringup`     | Launch file and parameter files                          |
-| `silero_vad_hfhub_vendor`| Hugging Face Hub C++ client vendor package               |
+| `silero_vad_ros`     | `silero_vad_node` lifecycle node and Silero VAD iterator |
+| `silero_vad_bringup` | Launch file and parameter files                          |
 
 ## Installation
 

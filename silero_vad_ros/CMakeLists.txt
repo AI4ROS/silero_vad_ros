@@ -36,7 +36,7 @@ find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(audio_common_msgs REQUIRED)
 find_package(onnxruntime_vendor REQUIRED)
-find_package(silero_vad_hfhub_vendor REQUIRED)
+find_package(huggingface_hub_cpp REQUIRED)
 find_library(PORTAUDIO_LIB portaudio REQUIRED)
 
 include_directories(
@@ -59,7 +59,7 @@ target_link_libraries(silero_vad_node
   rclcpp::rclcpp
   rclcpp_lifecycle::rclcpp_lifecycle
   onnxruntime::onnxruntime
-  silero_vad_hfhub_vendor::hfhub
+  huggingface_hub_cpp::huggingface_hub_cpp
   ${std_msgs_TARGETS}
   ${std_srvs_TARGETS}
   ${audio_common_msgs_TARGETS}
