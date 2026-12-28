@@ -1,0 +1,13 @@
+<map id="silero_vad_ros/include/silero_vad_utils/model_download.hpp" name="silero_vad_ros/include/silero_vad_utils/model_download.hpp">
+<area shape="rect" id="Node000001" title=" " alt="" coords="78,5,232,61"/>
+<area shape="rect" id="Node000002" title=" " alt="" coords="5,109,135,135"/>
+<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="131,63,94,100,91,96,127,59"/>
+<area shape="rect" id="Node000003" href="$logs_8hpp.html" title=" " alt="" coords="159,109,322,135"/>
+<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="184,59,220,96,216,100,180,63"/>
+<area shape="rect" id="Node000004" title=" " alt="" coords="124,183,189,208"/>
+<area shape="poly" id="edge3_Node000003_Node000004" title=" " alt="" coords="228,137,184,174,181,170,225,133"/>
+<area shape="rect" id="Node000005" title=" " alt="" coords="212,183,269,208"/>
+<area shape="poly" id="edge4_Node000003_Node000005" title=" " alt="" coords="243,135,243,167,238,167,238,135"/>
+<area shape="rect" id="Node000006" title=" " alt="" coords="293,183,354,208"/>
+<area shape="poly" id="edge5_Node000003_Node000006" title=" " alt="" coords="256,133,300,170,296,174,253,137"/>
+</map>
