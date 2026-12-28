@@ -90,8 +90,8 @@ protected:
   std::unique_ptr<FrameBuffer> frame_buffer;
 
 private:
-  /// Buffer for storing previous audio data.
-  std::vector<float> prev_data;
+  /// Rolling history of recent audio samples used to prepend speech padding.
+  std::vector<float> history;
   /// Path to the VAD model.
   std::string model_path_;
   /// Sampling rate of the audio data.

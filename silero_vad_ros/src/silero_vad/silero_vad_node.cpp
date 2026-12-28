@@ -160,7 +160,7 @@ SileroVadNode::on_deactivate(const rclcpp_lifecycle::State &) {
   this->enabled.store(false);
   this->frame_buffer.reset();
   this->data.clear();
-  this->prev_data.clear();
+  this->history.clear();
   this->listening.store(false);
   this->publish.store(false);
 
@@ -279,9 +279,9 @@ void SileroVadNode::process_frame(const std::vector<float> &frame, int rate) {
     this->listening.store(true);
     this->data.clear();
 
-    if (this->prev_data.size()) {
-      this->data.insert(this->data.end(), this->prev_data.begin(),
-                        this->prev_data.end());
+    if (!this->history.empty()) {
+      this->data.insert(this->data.end(), this->history.begin(),
+                        this->history.end());
     }
   }
 
@@ -316,7 +316,18 @@ void SileroVadNode::process_frame(const std::vector<float> &frame, int rate) {
     this->publish.store(true);
   }
 
-  this->prev_data = frame;
+  // Keep enough history before the current frame to cover speech_pad_ms,
+  // matching the start timestamp reported by the VAD iterator.
+  this->history.insert(this->history.end(), frame.begin(), frame.end());
+  const std::size_t pad_samples =
+      rate > 0 ? static_cast<std::size_t>(std::max(0, this->speech_pad_ms_)) *
+                     static_cast<std::size_t>(rate) / 1000
+               : 0;
+  if (this->history.size() > pad_samples) {
+    this->history.erase(this->history.begin(),
+                        this->history.begin() +
+                            (this->history.size() - pad_samples));
+  }
 }
 
 void SileroVadNode::enable_cb(
@@ -331,7 +342,7 @@ void SileroVadNode::enable_cb(
     this->listening.store(false);
     this->publish.store(false);
     this->data.clear();
-    this->prev_data.clear();
+    this->history.clear();
     if (this->frame_buffer) {
       this->frame_buffer->clear();
     }
@@ -346,7 +357,7 @@ void SileroVadNode::enable_cb(
     this->listening.store(false);
     this->publish.store(false);
     this->data.clear();
-    this->prev_data.clear();
+    this->history.clear();
     if (this->frame_buffer) {
       this->frame_buffer->clear();
     }
