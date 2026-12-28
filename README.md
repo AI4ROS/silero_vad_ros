@@ -66,6 +66,3 @@ In a namespace such as `whisper`, the topics are `/whisper/vad` and `/whisper/en
 | `min_silence_ms` | `int`   | `500`                        | Silence duration to end speech (ms)                                  |
 | `speech_pad_ms`  | `int`   | `100`                        | Padding around speech segments (ms)                                  |
 
-## License
-
-MIT License. See `LICENSE`.
