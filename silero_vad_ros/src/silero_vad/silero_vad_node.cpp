@@ -53,6 +53,12 @@ SileroVadNode::SileroVadNode()
   this->declare_parameter<int>("speech_pad_ms", 100);
 }
 
+std::unique_ptr<VadPredictor> SileroVadNode::create_vad_iterator() {
+  return std::make_unique<VadIterator>(
+      this->model_path_, this->sample_rate_, this->frame_size_ms_,
+      this->threshold_, this->min_silence_ms_, this->speech_pad_ms_);
+}
+
 rclcpp_lifecycle::node_interfaces::LifecycleNodeInterface::CallbackReturn
 SileroVadNode::on_configure(const rclcpp_lifecycle::State &) {
 
@@ -124,9 +130,7 @@ SileroVadNode::on_activate(const rclcpp_lifecycle::State &) {
 
   // create silero-vad
   try {
-    this->vad_iterator = std::make_unique<VadIterator>(
-        this->model_path_, this->sample_rate_, this->frame_size_ms_,
-        this->threshold_, this->min_silence_ms_, this->speech_pad_ms_);
+    this->vad_iterator = this->create_vad_iterator();
   } catch (const std::exception &e) {
     RCLCPP_ERROR(this->get_logger(), "Failed to initialize Silero VAD: %s",
                  e.what());
@@ -136,6 +140,8 @@ SileroVadNode::on_activate(const rclcpp_lifecycle::State &) {
 
   this->publisher_ =
       this->create_publisher<std_msgs::msg::Float32MultiArray>("vad", 10);
+  this->speech_started_publisher_ =
+      this->create_publisher<std_msgs::msg::Empty>("vad_started", 10);
   this->subscription_ =
       this->create_subscription<audio_common_msgs::msg::AudioStamped>(
           "audio", rclcpp::SensorDataQoS(),
@@ -166,6 +172,8 @@ SileroVadNode::on_deactivate(const rclcpp_lifecycle::State &) {
 
   this->publisher_.reset();
   this->publisher_ = nullptr;
+  this->speech_started_publisher_.reset();
+  this->speech_started_publisher_ = nullptr;
 
   this->subscription_.reset();
   this->subscription_ = nullptr;
@@ -278,6 +286,9 @@ void SileroVadNode::process_frame(const std::vector<float> &frame, int rate) {
     RCLCPP_INFO(this->get_logger(), "Speech starts...");
     this->listening.store(true);
     this->data.clear();
+    if (this->speech_started_publisher_) {
+      this->speech_started_publisher_->publish(std_msgs::msg::Empty());
+    }
 
     if (!this->history.empty()) {
       this->data.insert(this->data.end(), this->history.begin(),

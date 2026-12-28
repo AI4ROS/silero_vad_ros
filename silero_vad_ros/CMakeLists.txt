@@ -85,6 +85,27 @@ if(BUILD_TESTING)
     src/silero_vad/frame_buffer.cpp)
   target_include_directories(test_frame_buffer PRIVATE include)
 
+  ament_add_gtest(test_silero_vad_node
+    test/test_silero_vad_node.cpp
+    src/silero_vad/silero_vad_node.cpp
+    src/silero_vad/frame_buffer.cpp
+    src/silero_vad/vad_iterator.cpp
+    src/silero_vad/timestamp.cpp
+    src/silero_vad_utils/logs.cpp
+    src/silero_vad_utils/download_model.cpp)
+  target_include_directories(test_silero_vad_node PRIVATE include)
+  target_link_libraries(test_silero_vad_node
+    ${PORTAUDIO_LIB}
+    rclcpp::rclcpp
+    rclcpp_lifecycle::rclcpp_lifecycle
+    onnxruntime::onnxruntime
+    huggingface_hub_cpp::huggingface_hub_cpp
+    ${std_msgs_TARGETS}
+    ${std_srvs_TARGETS}
+    ${audio_common_msgs_TARGETS}
+  )
+  target_link_options(test_silero_vad_node PRIVATE "-Wl,--disable-new-dtags")
+
   find_package(ament_cmake_clang_format REQUIRED)
   ament_clang_format(CONFIG_FILE .clang-format)
 endif()

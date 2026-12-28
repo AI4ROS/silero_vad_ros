@@ -29,11 +29,13 @@
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
 
 #include "audio_common_msgs/msg/audio_stamped.hpp"
+#include "std_msgs/msg/empty.hpp"
 #include "std_msgs/msg/float32_multi_array.hpp"
 #include "std_srvs/srv/set_bool.hpp"
 
 #include "silero_vad/frame_buffer.hpp"
 #include "silero_vad/vad_iterator.hpp"
+#include "silero_vad/vad_predictor.hpp"
 
 namespace silero_vad {
 
@@ -85,9 +87,17 @@ protected:
   /// Buffer for storing audio data.
   std::vector<float> data;
   /// Pointer to the VAD iterator.
-  std::unique_ptr<VadIterator> vad_iterator;
+  std::unique_ptr<VadPredictor> vad_iterator;
   /// Buffer that turns arbitrary input chunks into VAD-sized frames.
   std::unique_ptr<FrameBuffer> frame_buffer;
+
+  /// @brief Creates the VAD predictor used by the node.
+  virtual std::unique_ptr<VadPredictor> create_vad_iterator();
+
+  /// @brief Runs the VAD state machine for one complete input frame.
+  /// @param frame Frame with exactly frame_size_ms of audio.
+  /// @param rate Sample rate of the frame.
+  void process_frame(const std::vector<float> &frame, int rate);
 
 private:
   /// Rolling history of recent audio samples used to prepend speech padding.
@@ -107,6 +117,9 @@ private:
 
   /// Publisher for VAD output.
   rclcpp::Publisher<std_msgs::msg::Float32MultiArray>::SharedPtr publisher_;
+  /// Publisher signaling the onset of speech, before the utterance audio is
+  /// published.
+  rclcpp::Publisher<std_msgs::msg::Empty>::SharedPtr speech_started_publisher_;
   /// Subscription for audio input.
   rclcpp::Subscription<audio_common_msgs::msg::AudioStamped>::SharedPtr
       subscription_;
@@ -117,11 +130,6 @@ private:
   /// @param msg The audio message containing the audio data.
   void
   audio_callback(const audio_common_msgs::msg::AudioStamped::SharedPtr msg);
-
-  /// @brief Runs the VAD state machine for one complete input frame.
-  /// @param frame Frame with exactly frame_size_ms of audio.
-  /// @param rate Sample rate of the frame.
-  void process_frame(const std::vector<float> &frame, int rate);
 
   /// @brief Callback for enabling/disabling the VAD.
   /// @param request The service request containing the desired enable state.

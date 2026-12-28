@@ -30,6 +30,7 @@
 
 #include "onnxruntime_cxx_api.h"
 #include "silero_vad/timestamp.hpp"
+#include "silero_vad/vad_predictor.hpp"
 
 namespace silero_vad {
 
@@ -40,7 +41,7 @@ namespace silero_vad {
 /// This class provides methods to load a pre-trained ONNX VAD model, process
 /// audio data, and predict the presence of speech. It manages the model state
 /// and handles input/output tensors for inference.
-class VadIterator {
+class VadIterator : public VadPredictor {
 
 public:
   /// @brief Constructs a VadIterator object.
@@ -62,14 +63,14 @@ public:
   ///
   /// Clears the state, context, and resets internal flags related to speech
   /// detection.
-  void reset_states();
+  void reset_states() override;
 
   /// @brief Processes audio data and predicts speech segments.
   ///
   /// @param data A vector of audio samples (single-channel, float values).
   /// @return A Timestamp object containing start and end times of detected
   /// speech, or -1 for inactive values.
-  Timestamp predict(const std::vector<float> &data);
+  Timestamp predict(const std::vector<float> &data) override;
 
 private:
   /// ONNX Runtime environment.
