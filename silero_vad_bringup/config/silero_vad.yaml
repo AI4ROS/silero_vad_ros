@@ -3,7 +3,7 @@
   ros__parameters:
     enabled: false
     model:
-      repo: "mgonzs13/silero-vad-onnx"
+      repo: "unileon-robotics/silero-vad-onnx"
       filename: "silero_vad.onnx"
       path: ""
     sample_rate: 16000

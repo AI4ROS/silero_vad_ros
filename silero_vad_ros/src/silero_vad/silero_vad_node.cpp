@@ -42,7 +42,7 @@ SileroVadNode::SileroVadNode()
   this->declare_parameter<bool>("enabled", false);
   this->declare_parameters<std::string>(
       "model", {
-                   {"repo", "mgonzs13/silero-vad-onnx"},
+                   {"repo", "unileon-robotics/silero-vad-onnx"},
                    {"filename", "silero_vad.onnx"},
                    {"path", ""},
                });

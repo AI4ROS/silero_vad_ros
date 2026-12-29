@@ -1,13 +1,13 @@
 # silero_vad_ros
 
-This repository provides a set of ROS 2 packages to integrate [Silero VAD](https://github.com/snakers4/silero-vad) into ROS 2 using [audio_common](https://github.com/mgonzs13/audio_common) for audio input and [huggingface-hub-cpp](https://github.com/AI4ROS/huggingface-hub-cpp) for model downloads. It provides a reusable VAD node for ASR projects such as [whisper_ros](https://github.com/mgonzs13/whisper_ros) and [tinyasr_ros](https://github.com/AI4ROS/tinyasr_ros).
+This repository provides a set of ROS 2 packages to integrate [Silero VAD](https://github.com/snakers4/silero-vad) into ROS 2 using [audio_common](https://github.com/AI4ROS/audio_common) for audio input and [huggingface-hub-cpp](https://github.com/AI4ROS/huggingface-hub-cpp) for model downloads. It provides a reusable VAD node for ASR projects such as [whisper_ros](https://github.com/AI4ROS/whisper_ros) and [tinyasr_ros](https://github.com/AI4ROS/tinyasr_ros).
 
 <div align="center">
 
 [![License: MIT](https://img.shields.io/badge/GitHub-MIT-informational)](https://opensource.org/license/mit) [![GitHub release](https://img.shields.io/github/release/AI4ROS/silero_vad_ros.svg)](https://github.com/AI4ROS/silero_vad_ros/releases) [![Code Size](https://img.shields.io/github/languages/code-size/AI4ROS/silero_vad_ros.svg?branch=main)](https://github.com/AI4ROS/silero_vad_ros?branch=main) [![Last Commit](https://img.shields.io/github/last-commit/AI4ROS/silero_vad_ros.svg)](https://github.com/AI4ROS/silero_vad_ros/commits/main) [![GitHub issues](https://img.shields.io/github/issues/AI4ROS/silero_vad_ros)](https://github.com/AI4ROS/silero_vad_ros/issues) [![GitHub pull requests](https://img.shields.io/github/issues-pr/AI4ROS/silero_vad_ros)](https://github.com/AI4ROS/silero_vad_ros/pulls) [![Contributors](https://img.shields.io/github/contributors/AI4ROS/silero_vad_ros.svg)](https://github.com/AI4ROS/silero_vad_ros/graphs/contributors) [![Python Formatter Check](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/python-formatter.yml/badge.svg?branch=main)](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/python-formatter.yml?branch=main) [![C++ Formatter Check](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/cpp-formatter.yml/badge.svg?branch=main)](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/cpp-formatter.yml?branch=main) [![Doxygen Deployment](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/doxygen-deployment.yml/badge.svg)](https://ai4ros.github.io/silero_vad_ros/latest)
 
-| ROS 2 Distro |                           Branch                            |                                                                                                         Build status                                                                                                          |
-| :----------: | :---------------------------------------------------------: | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
+| ROS 2 Distro |                            Branch                            |                                                                                                        Build status                                                                                                        |
+| :----------: | :----------------------------------------------------------: | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------: |
 |  **Humble**  | [`main`](https://github.com/AI4ROS/silero_vad_ros/tree/main) |  [![Humble Build](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/humble-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/humble-build-test.yml?branch=main)   |
 |  **Jazzy**   | [`main`](https://github.com/AI4ROS/silero_vad_ros/tree/main) |    [![Jazzy Build](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/jazzy-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/jazzy-build-test.yml?branch=main)    |
 |  **Kilted**  | [`main`](https://github.com/AI4ROS/silero_vad_ros/tree/main) |  [![Kilted Build](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/kilted-build-test.yml/badge.svg?branch=main)](https://github.com/AI4ROS/silero_vad_ros/actions/workflows/kilted-build-test.yml?branch=main)   |
@@ -35,7 +35,7 @@ This repository provides a set of ROS 2 packages to integrate [Silero VAD](https
 
 ## Related Projects
 
-- [whisper_ros](https://github.com/mgonzs13/whisper_ros) &rarr; Speech-to-text with whisper.cpp using `silero_vad_ros` for VAD.
+- [whisper_ros](https://github.com/AI4ROS/whisper_ros) &rarr; Speech-to-text with whisper.cpp using `silero_vad_ros` for VAD.
 - [tinyasr_ros](https://github.com/AI4ROS/tinyasr_ros) &rarr; Lightweight multilingual speech-to-text with tinyasr using `silero_vad_ros` for VAD.
 
 ## Installation
@@ -102,11 +102,11 @@ In a namespace such as `whisper`, the topics are `/whisper/vad` and `/whisper/en
 
 ### Model Parameters (`model.*`)
 
-| Param            | Type     | Default                      | Description                                                      |
-| ---------------- | -------- | ---------------------------- | ---------------------------------------------------------------- |
-| `model.repo`     | `string` | `"mgonzs13/silero-vad-onnx"` | Hugging Face repository for the model.                           |
-| `model.filename` | `string` | `"silero_vad.onnx"`          | Model filename in the repository.                                |
-| `model.path`     | `string` | `""`                         | Local path to the model. If empty, downloaded from `model.repo`. |
+| Param            | Type     | Default                    | Description                                                      |
+| ---------------- | -------- | -------------------------- | ---------------------------------------------------------------- |
+| `model.repo`     | `string` | `"AI4ROS/silero-vad-onnx"` | Hugging Face repository for the model.                           |
+| `model.filename` | `string` | `"silero_vad.onnx"`        | Model filename in the repository.                                |
+| `model.path`     | `string` | `""`                       | Local path to the model. If empty, downloaded from `model.repo`. |
 
 ### VAD Parameters
 
