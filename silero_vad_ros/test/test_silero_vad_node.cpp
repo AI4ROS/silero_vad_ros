@@ -216,9 +216,16 @@ TEST_F(SileroVadNodeTest, PublishesSpeechStartedAtOnsetAndAudioAtUtteranceEnd) {
   predictor->push(silero_vad::Timestamp(-1, 512, 0.1f));
   predictor->push(silero_vad::Timestamp(-1, -1, 0.1f));
 
-  const std::vector<float> frame(512, 0.01f);
-  this->node_->process_frame(frame, 16000);
-  this->node_->process_frame(frame, 16000);
+  audio_common_msgs::msg::AudioStamped frame;
+  frame.header.stamp.sec = 42;
+  frame.header.stamp.nanosec = 123;
+  frame.audio.info.format = audio_common_dsp::kPaFloat32;
+  frame.audio.info.channels = 1;
+  frame.audio.info.rate = 16000;
+  frame.audio.info.chunk = 512;
+  frame.audio.audio_data.float32_data.assign(512, 0.01f);
+  this->node_->process_frame(frame);
+  this->node_->process_frame(frame);
 
   for (int i = 0; i < 100 && this->receiver_->speech_started_count() == 0;
        i++) {
@@ -229,9 +236,9 @@ TEST_F(SileroVadNodeTest, PublishesSpeechStartedAtOnsetAndAudioAtUtteranceEnd) {
   EXPECT_EQ(this->receiver_->speech_started_count(), 1);
   EXPECT_EQ(this->receiver_->vad_audio_count(), 0);
 
-  this->node_->process_frame(frame, 16000);
-  this->node_->process_frame(frame, 16000);
-  this->node_->process_frame(frame, 16000);
+  this->node_->process_frame(frame);
+  this->node_->process_frame(frame);
+  this->node_->process_frame(frame);
 
   for (int i = 0; i < 100 && this->receiver_->vad_audio_count() == 0; i++) {
     std::this_thread::sleep_for(20ms);
@@ -244,7 +251,8 @@ TEST_F(SileroVadNodeTest, PublishesSpeechStartedAtOnsetAndAudioAtUtteranceEnd) {
   EXPECT_EQ(audio.audio.info.channels, 1);
   EXPECT_EQ(audio.audio.info.rate, 16000);
   EXPECT_EQ(audio.audio.info.chunk, 16512);
-  EXPECT_FALSE(audio.header.stamp.sec == 0 && audio.header.stamp.nanosec == 0);
+  EXPECT_EQ(audio.header.stamp.sec, 42);
+  EXPECT_EQ(audio.header.stamp.nanosec, 123u);
 
   const auto &samples = audio.audio.audio_data.float32_data;
   ASSERT_EQ(samples.size(), 16512u);
@@ -325,6 +333,61 @@ TEST_F(SileroVadNodeTest, ConvertsIncomingInt16AudioWithAudioCommonDsp) {
   EXPECT_FLOAT_EQ(frame[0], 0.5f);
   EXPECT_FLOAT_EQ(frame[1], -0.5f);
   EXPECT_FLOAT_EQ(frame[2], 0.0f);
+}
+
+TEST_F(SileroVadNodeTest, PreservesNativeInt16AudioInVadOutput) {
+  auto *predictor = this->node_->predictor();
+  ASSERT_NE(predictor, nullptr);
+
+  auto publisher = this->audio_publisher_->publisher();
+  for (int i = 0; i < 150 && publisher->get_subscription_count() == 0; i++) {
+    std::this_thread::sleep_for(20ms);
+  }
+  ASSERT_GT(publisher->get_subscription_count(), 0u);
+
+  predictor->push(silero_vad::Timestamp(-1, -1, 0.1f));
+  predictor->push(silero_vad::Timestamp(0, -1, 0.9f));
+  predictor->push(silero_vad::Timestamp(-1, -1, 0.9f));
+  predictor->push(silero_vad::Timestamp(-1, 512, 0.1f));
+  predictor->push(silero_vad::Timestamp(-1, -1, 0.1f));
+
+  audio_common_msgs::msg::AudioStamped msg;
+  msg.header.stamp.sec = 123;
+  msg.header.stamp.nanosec = 456;
+  msg.audio.info.format = audio_common_dsp::kPaInt16;
+  msg.audio.info.channels = 1;
+  msg.audio.info.rate = 16000;
+  msg.audio.info.chunk = 2560;
+  msg.audio.audio_data.int16_data.resize(2560);
+  for (std::size_t i = 0; i < msg.audio.audio_data.int16_data.size(); i++) {
+    msg.audio.audio_data.int16_data[i] =
+        static_cast<int16_t>(static_cast<int>(i % 1000) - 500);
+  }
+  publisher->publish(msg);
+
+  for (int i = 0; i < 100 && this->receiver_->vad_audio_count() == 0; i++) {
+    std::this_thread::sleep_for(20ms);
+  }
+  EXPECT_EQ(this->receiver_->speech_started_count(), 1);
+  ASSERT_EQ(this->receiver_->vad_audio_count(), 1);
+
+  const auto audio = this->receiver_->last_audio();
+  EXPECT_EQ(audio.audio.info.format, audio_common_dsp::kPaInt16);
+  EXPECT_EQ(audio.audio.info.channels, 1);
+  EXPECT_EQ(audio.audio.info.rate, 16000);
+  EXPECT_EQ(audio.audio.info.chunk, 16512);
+  EXPECT_EQ(audio.header.stamp.sec, 123);
+  EXPECT_EQ(audio.header.stamp.nanosec, 456u);
+  EXPECT_TRUE(audio.audio.audio_data.float32_data.empty());
+
+  const auto &samples = audio.audio.audio_data.int16_data;
+  ASSERT_EQ(samples.size(), 16512u);
+  for (std::size_t i = 0; i < 2560; i++) {
+    EXPECT_EQ(samples[i],
+              static_cast<int16_t>(static_cast<int>(i % 1000) - 500));
+  }
+  EXPECT_EQ(samples[2560], 0);
+  EXPECT_EQ(samples.back(), 0);
 }
 
 } // namespace

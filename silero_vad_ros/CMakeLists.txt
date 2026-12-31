@@ -45,6 +45,7 @@ include_directories(include)
 add_executable(silero_vad_node
   src/silero_vad_main.cpp
   src/silero_vad/silero_vad_node.cpp
+  src/silero_vad/audio_buffer.cpp
   src/silero_vad/frame_buffer.cpp
   src/silero_vad/vad_iterator.cpp
   src/silero_vad/timestamp.cpp
@@ -79,12 +80,27 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_frame_buffer
     test/test_frame_buffer.cpp
+    src/silero_vad/audio_buffer.cpp
     src/silero_vad/frame_buffer.cpp)
   target_include_directories(test_frame_buffer PRIVATE include)
+  target_link_libraries(test_frame_buffer
+    ${audio_common_msgs_TARGETS}
+    audio_common_dsp::audio_common_dsp
+  )
+
+  ament_add_gtest(test_audio_buffer
+    test/test_audio_buffer.cpp
+    src/silero_vad/audio_buffer.cpp)
+  target_include_directories(test_audio_buffer PRIVATE include)
+  target_link_libraries(test_audio_buffer
+    ${audio_common_msgs_TARGETS}
+    audio_common_dsp::audio_common_dsp
+  )
 
   ament_add_gtest(test_silero_vad_node
     test/test_silero_vad_node.cpp
     src/silero_vad/silero_vad_node.cpp
+    src/silero_vad/audio_buffer.cpp
     src/silero_vad/frame_buffer.cpp
     src/silero_vad/vad_iterator.cpp
     src/silero_vad/timestamp.cpp

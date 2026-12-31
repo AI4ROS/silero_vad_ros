@@ -233,29 +233,57 @@ void SileroVadNode::audio_callback(
     return;
   }
 
-  std::vector<float> data;
-
   try {
-    data = audio_common_dsp::AudioConverter::to_float(msg->audio.audio_data,
-                                                      msg->audio.info.format,
-                                                      msg->audio.info.channels);
+    this->frame_buffer->push(*msg);
+  } catch (const std::exception &e) {
+    RCLCPP_ERROR(this->get_logger(), "Error while processing audio data: %s",
+                 e.what());
+    this->frame_buffer->clear();
+    return;
+  }
+
+  audio_common_msgs::msg::AudioStamped frame;
+  while (this->frame_buffer->pop(frame)) {
+    this->process_frame(frame);
+  }
+}
+
+void SileroVadNode::process_frame(
+    const audio_common_msgs::msg::AudioStamped &frame) {
+  const int format = frame.audio.info.format;
+  const int rate = frame.audio.info.rate;
+
+  std::vector<float> samples;
+  try {
+    samples = audio_common_dsp::AudioConverter::to_float(
+        frame.audio.audio_data, format, frame.audio.info.channels);
   } catch (const std::exception &e) {
     RCLCPP_ERROR(this->get_logger(), "Error while processing audio data: %s",
                  e.what());
     return;
   }
 
-  this->frame_buffer->push(data);
+  const auto buffer_has_different_info = [&frame](const AudioBuffer &buffer) {
+    if (buffer.empty()) {
+      return false;
+    }
+    const auto &info = buffer.message().audio.info;
+    return info.format != frame.audio.info.format ||
+           info.channels != frame.audio.info.channels ||
+           info.rate != frame.audio.info.rate;
+  };
 
-  std::vector<float> frame;
-  while (this->frame_buffer->pop(frame)) {
-    this->process_frame(frame, msg->audio.info.rate);
+  if (buffer_has_different_info(this->data) ||
+      buffer_has_different_info(this->history)) {
+    this->data.clear();
+    this->history.clear();
+    this->listening.store(false);
+    this->publish.store(false);
+    this->vad_iterator->reset_states();
   }
-}
 
-void SileroVadNode::process_frame(const std::vector<float> &frame, int rate) {
   // Predict if speech starts or ends
-  auto timestamp = this->vad_iterator->predict(frame);
+  auto timestamp = this->vad_iterator->predict(samples);
 
   // Check if speech starts
   if (timestamp.start != -1 && timestamp.end == -1 && !this->listening) {
@@ -267,37 +295,26 @@ void SileroVadNode::process_frame(const std::vector<float> &frame, int rate) {
     }
 
     if (!this->history.empty()) {
-      this->data.insert(this->data.end(), this->history.begin(),
-                        this->history.end());
+      this->data.append(this->history.message());
     }
   }
 
   // Add audio if listening
   if (this->listening) {
-    this->data.insert(this->data.end(), frame.begin(), frame.end());
+    this->data.append(frame);
   }
 
   // Check if publish
   if (this->publish) {
-    std::vector<float> samples(this->data.begin(), this->data.end());
-
-    if (rate > 0 && static_cast<float>(samples.size()) / rate < 1.0f) {
-      size_t target_size = static_cast<size_t>(rate) + frame.size();
-      if (target_size > samples.size()) {
-        size_t pad_size = target_size - samples.size();
-        samples.insert(samples.end(), pad_size, 0.0f);
+    if (rate > 0 && static_cast<float>(this->data.size()) / rate < 1.0f) {
+      const std::size_t target_size =
+          static_cast<std::size_t>(rate) + samples.size();
+      if (target_size > this->data.size()) {
+        this->data.pad_silence(target_size - this->data.size());
       }
     }
 
-    audio_common_msgs::msg::AudioStamped vad_msg;
-    vad_msg.header.stamp = this->now();
-    vad_msg.audio.info.format = audio_common_dsp::kPaFloat32;
-    vad_msg.audio.info.channels = 1;
-    vad_msg.audio.info.rate = rate;
-    vad_msg.audio.info.chunk = static_cast<int32_t>(samples.size());
-    audio_common_dsp::AudioConverter::from_mono_float(
-        samples, audio_common_dsp::kPaFloat32, vad_msg.audio.audio_data);
-    this->publisher_->publish(vad_msg);
+    this->publisher_->publish(this->data.message());
 
     this->listening.store(false);
     this->publish.store(false);
@@ -312,15 +329,13 @@ void SileroVadNode::process_frame(const std::vector<float> &frame, int rate) {
 
   // Keep enough history before the current frame to cover speech_pad_ms,
   // matching the start timestamp reported by the VAD iterator.
-  this->history.insert(this->history.end(), frame.begin(), frame.end());
+  this->history.append(frame);
   const std::size_t pad_samples =
       rate > 0 ? static_cast<std::size_t>(std::max(0, this->speech_pad_ms_)) *
                      static_cast<std::size_t>(rate) / 1000
                : 0;
   if (this->history.size() > pad_samples) {
-    this->history.erase(this->history.begin(),
-                        this->history.begin() +
-                            (this->history.size() - pad_samples));
+    this->history.trim_front(this->history.size() - pad_samples);
   }
 }
 

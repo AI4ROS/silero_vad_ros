@@ -25,7 +25,8 @@
 
 #include <cstddef>
 #include <deque>
-#include <vector>
+
+#include "audio_common_msgs/msg/audio_stamped.hpp"
 
 namespace silero_vad {
 
@@ -33,21 +34,24 @@ namespace silero_vad {
 ///
 /// Audio messages from different publishers (for example an AEC node) may
 /// have a different chunk size than the frame size expected by Silero VAD.
-/// This buffer lets the node feed the model complete frames without dropping
-/// or zero-padding the tail of every message.
+/// This buffer keeps audio in its original AudioStamped encoding and lets the
+/// node feed the model complete frames without dropping or zero-padding the
+/// tail of every message.
 class FrameBuffer {
 public:
   /// @param frame_size Number of samples per frame. Must be positive.
   explicit FrameBuffer(std::size_t frame_size);
 
-  /// @brief Appends samples to the pending buffer.
-  void push(const std::vector<float> &samples);
+  /// @brief Appends an audio message in its native encoding.
+  /// @throws std::invalid_argument if the format is unsupported, audio is not
+  /// mono, or metadata differs from pending audio.
+  void push(const audio_common_msgs::msg::AudioStamped &audio);
 
   /// @brief Copies the oldest complete frame into @p frame and removes it.
   /// @return False when fewer than frame_size samples are pending.
-  bool pop(std::vector<float> &frame);
+  bool pop(audio_common_msgs::msg::AudioStamped &frame);
 
-  /// @brief Drops all pending samples.
+  /// @brief Drops all pending audio.
   void clear();
 
   /// @brief Number of samples currently waiting for a complete frame.
@@ -55,7 +59,9 @@ public:
 
 private:
   std::size_t frame_size_;
-  std::deque<float> samples_;
+  std::deque<audio_common_msgs::msg::AudioStamped> chunks_;
+  std::size_t front_offset_{0};
+  std::size_t pending_{0};
 };
 
 } // namespace silero_vad

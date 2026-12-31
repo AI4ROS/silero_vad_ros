@@ -22,7 +22,10 @@
 
 #include "silero_vad/frame_buffer.hpp"
 
+#include <algorithm>
 #include <stdexcept>
+
+#include "silero_vad/audio_buffer.hpp"
 
 namespace silero_vad {
 
@@ -32,24 +35,65 @@ FrameBuffer::FrameBuffer(std::size_t frame_size) : frame_size_(frame_size) {
   }
 }
 
-void FrameBuffer::push(const std::vector<float> &samples) {
-  this->samples_.insert(this->samples_.end(), samples.begin(), samples.end());
+void FrameBuffer::push(const audio_common_msgs::msg::AudioStamped &audio) {
+  if (audio.audio.info.channels != 1) {
+    throw std::invalid_argument("FrameBuffer only supports mono audio");
+  }
+
+  const std::size_t count =
+      audio_sample_count(audio.audio.audio_data, audio.audio.info.format);
+  if (count == 0) {
+    return;
+  }
+
+  if (!this->chunks_.empty()) {
+    const auto &info = this->chunks_.front().audio.info;
+    if (info.format != audio.audio.info.format ||
+        info.channels != audio.audio.info.channels ||
+        info.rate != audio.audio.info.rate) {
+      throw std::invalid_argument(
+          "Audio metadata does not match buffered audio");
+    }
+  }
+
+  this->chunks_.push_back(audio);
+  this->pending_ += count;
 }
 
-bool FrameBuffer::pop(std::vector<float> &frame) {
-  if (this->samples_.size() < this->frame_size_) {
+bool FrameBuffer::pop(audio_common_msgs::msg::AudioStamped &frame) {
+  if (this->pending_ < this->frame_size_) {
     return false;
   }
 
-  frame.assign(this->samples_.begin(),
-               this->samples_.begin() + this->frame_size_);
-  this->samples_.erase(this->samples_.begin(),
-                       this->samples_.begin() + this->frame_size_);
+  AudioBuffer frame_buffer;
+  std::size_t remaining = this->frame_size_;
+  while (remaining > 0) {
+    const auto &front = this->chunks_.front();
+    const std::size_t total =
+        audio_sample_count(front.audio.audio_data, front.audio.info.format);
+    const std::size_t available = total - this->front_offset_;
+    const std::size_t take = std::min(remaining, available);
+    frame_buffer.append_from(front, this->front_offset_, take);
+
+    this->front_offset_ += take;
+    remaining -= take;
+    if (this->front_offset_ >= total) {
+      this->chunks_.pop_front();
+      this->front_offset_ = 0;
+    }
+  }
+
+  this->pending_ -= this->frame_size_;
+  frame = frame_buffer.message();
   return true;
 }
 
-void FrameBuffer::clear() { this->samples_.clear(); }
+void FrameBuffer::clear() {
+  this->chunks_.clear();
+  this->front_offset_ = 0;
+  this->pending_ = 0;
+}
 
-std::size_t FrameBuffer::pending() const { return this->samples_.size(); }
+std::size_t FrameBuffer::pending() const { return this->pending_; }
 
 } // namespace silero_vad

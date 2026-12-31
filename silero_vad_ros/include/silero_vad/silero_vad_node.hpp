@@ -27,12 +27,12 @@
 #include <memory>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
-#include <vector>
 
 #include "audio_common_msgs/msg/audio_stamped.hpp"
 #include "std_msgs/msg/empty.hpp"
 #include "std_srvs/srv/set_bool.hpp"
 
+#include "silero_vad/audio_buffer.hpp"
 #include "silero_vad/frame_buffer.hpp"
 #include "silero_vad/vad_iterator.hpp"
 #include "silero_vad/vad_predictor.hpp"
@@ -84,8 +84,8 @@ protected:
   std::atomic<bool> listening;
   /// Indicates if audio data should be published.
   std::atomic<bool> publish;
-  /// Buffer for storing audio data.
-  std::vector<float> data;
+  /// Buffer for storing native-format utterance audio data.
+  AudioBuffer data;
   /// Pointer to the VAD iterator.
   std::unique_ptr<VadPredictor> vad_iterator;
   /// Buffer that turns arbitrary input chunks into VAD-sized frames.
@@ -95,13 +95,13 @@ protected:
   virtual std::unique_ptr<VadPredictor> create_vad_iterator();
 
   /// @brief Runs the VAD state machine for one complete input frame.
-  /// @param frame Frame with exactly frame_size_ms of audio.
-  /// @param rate Sample rate of the frame.
-  void process_frame(const std::vector<float> &frame, int rate);
+  /// @param frame Frame with exactly frame_size_ms of audio in its native
+  /// encoding.
+  void process_frame(const audio_common_msgs::msg::AudioStamped &frame);
 
 private:
   /// Rolling history of recent audio samples used to prepend speech padding.
-  std::vector<float> history;
+  AudioBuffer history;
   /// Path to the VAD model.
   std::string model_path_;
   /// Sampling rate of the audio data.
