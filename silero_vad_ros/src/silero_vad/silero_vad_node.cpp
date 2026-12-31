@@ -26,8 +26,7 @@
 #include <string>
 #include <vector>
 
-#include <portaudio.h>
-
+#include "audio_common_dsp/audio_converter.hpp"
 #include "silero_vad/silero_vad_node.hpp"
 #include "silero_vad_utils/model_download.hpp"
 
@@ -139,7 +138,7 @@ SileroVadNode::on_activate(const rclcpp_lifecycle::State &) {
   }
 
   this->publisher_ =
-      this->create_publisher<std_msgs::msg::Float32MultiArray>("vad", 10);
+      this->create_publisher<audio_common_msgs::msg::AudioStamped>("vad", 10);
   this->speech_started_publisher_ =
       this->create_publisher<std_msgs::msg::Empty>("vad_started", 10);
   this->subscription_ =
@@ -237,32 +236,9 @@ void SileroVadNode::audio_callback(
   std::vector<float> data;
 
   try {
-    switch (msg->audio.info.format) {
-    case paFloat32: {
-      data = msg->audio.audio_data.float32_data;
-      break;
-    }
-    case paInt32: {
-      data = this->convert_to_float<int32_t>(msg->audio.audio_data.int32_data);
-      break;
-    }
-    case paInt16: {
-      data = this->convert_to_float<int16_t>(msg->audio.audio_data.int16_data);
-      break;
-    }
-    case paInt8: {
-      data = this->convert_to_float<int8_t>(msg->audio.audio_data.int8_data);
-      break;
-    }
-    case paUInt8: {
-      data = this->convert_to_float<uint8_t>(msg->audio.audio_data.uint8_data);
-      break;
-    }
-    default:
-      RCLCPP_ERROR(this->get_logger(), "Unsupported format");
-      return;
-    }
-
+    data = audio_common_dsp::AudioConverter::to_float(msg->audio.audio_data,
+                                                      msg->audio.info.format,
+                                                      msg->audio.info.channels);
   } catch (const std::exception &e) {
     RCLCPP_ERROR(this->get_logger(), "Error while processing audio data: %s",
                  e.what());
@@ -303,17 +279,24 @@ void SileroVadNode::process_frame(const std::vector<float> &frame, int rate) {
 
   // Check if publish
   if (this->publish) {
-    auto vad_msg = std_msgs::msg::Float32MultiArray();
-    vad_msg.data.assign(this->data.begin(), this->data.end());
+    std::vector<float> samples(this->data.begin(), this->data.end());
 
-    if (rate > 0 && static_cast<float>(vad_msg.data.size()) / rate < 1.0f) {
+    if (rate > 0 && static_cast<float>(samples.size()) / rate < 1.0f) {
       size_t target_size = static_cast<size_t>(rate) + frame.size();
-      if (target_size > this->data.size()) {
-        size_t pad_size = target_size - this->data.size();
-        vad_msg.data.insert(vad_msg.data.end(), pad_size, 0.0f);
+      if (target_size > samples.size()) {
+        size_t pad_size = target_size - samples.size();
+        samples.insert(samples.end(), pad_size, 0.0f);
       }
     }
 
+    audio_common_msgs::msg::AudioStamped vad_msg;
+    vad_msg.header.stamp = this->now();
+    vad_msg.audio.info.format = audio_common_dsp::kPaFloat32;
+    vad_msg.audio.info.channels = 1;
+    vad_msg.audio.info.rate = rate;
+    vad_msg.audio.info.chunk = static_cast<int32_t>(samples.size());
+    audio_common_dsp::AudioConverter::from_mono_float(
+        samples, audio_common_dsp::kPaFloat32, vad_msg.audio.audio_data);
     this->publisher_->publish(vad_msg);
 
     this->listening.store(false);

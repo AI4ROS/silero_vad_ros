@@ -27,10 +27,10 @@
 #include <memory>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_lifecycle/lifecycle_node.hpp>
+#include <vector>
 
 #include "audio_common_msgs/msg/audio_stamped.hpp"
 #include "std_msgs/msg/empty.hpp"
-#include "std_msgs/msg/float32_multi_array.hpp"
 #include "std_srvs/srv/set_bool.hpp"
 
 #include "silero_vad/frame_buffer.hpp"
@@ -116,7 +116,7 @@ private:
   int speech_pad_ms_;
 
   /// Publisher for VAD output.
-  rclcpp::Publisher<std_msgs::msg::Float32MultiArray>::SharedPtr publisher_;
+  rclcpp::Publisher<audio_common_msgs::msg::AudioStamped>::SharedPtr publisher_;
   /// Publisher signaling the onset of speech, before the utterance audio is
   /// published.
   rclcpp::Publisher<std_msgs::msg::Empty>::SharedPtr speech_started_publisher_;
@@ -136,50 +136,6 @@ private:
   /// @param response The service response indicating success or failure.
   void enable_cb(const std::shared_ptr<std_srvs::srv::SetBool::Request> request,
                  std::shared_ptr<std_srvs::srv::SetBool::Response> response);
-
-  /// @brief Converts audio data to a float vector normalized to [-1.0, 1.0].
-  /// @tparam T The input audio data type.
-  /// @param input The input audio data.
-  /// @return A vector of normalized float audio data.
-  template <typename T>
-  std::vector<float> convert_to_float(const std::vector<T> &input) {
-    static_assert(std::is_integral<T>::value,
-                  "Input type must be an integral type.");
-
-    std::vector<float> output;
-    output.reserve(input.size());
-
-    if constexpr (std::is_same<T, uint8_t>::value) {
-      // uint8_t data normalized to [0.0, 1.0]
-      for (T value : input) {
-        output.push_back(static_cast<float>(value) / 255.0f);
-      }
-    } else if constexpr (std::is_same<T, int8_t>::value) {
-      // int8_t data normalized to [-1.0, 1.0]
-      constexpr float scale = 1.0f / 127.0f; // Max positive value of int8_t
-      for (T value : input) {
-        output.push_back(static_cast<float>(value) * scale);
-      }
-    } else if constexpr (std::is_same<T, int16_t>::value) {
-      // int16_t data normalized to [-1.0, 1.0]
-      constexpr float scale = 1.0f / 32767.0f; // Max positive value of int16_t
-      for (T value : input) {
-        output.push_back(static_cast<float>(value) * scale);
-      }
-    } else if constexpr (std::is_same<T, int32_t>::value) {
-      // int32_t data normalized to [-1.0, 1.0]
-      constexpr float scale =
-          1.0f / 2147483647.0f; // Max positive value of int32_t
-      for (T value : input) {
-        output.push_back(static_cast<float>(value) * scale);
-      }
-    } else {
-      throw std::invalid_argument(
-          "Unsupported data type for audio conversion.");
-    }
-
-    return output;
-  }
 };
 
 } // namespace silero_vad

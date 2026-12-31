@@ -79,7 +79,7 @@ Other launch arguments:
 | Interface                      | Type                                 | Description                               |
 | ------------------------------ | ------------------------------------ | ----------------------------------------- |
 | `/silero_vad/audio` (remapped) | `audio_common_msgs/msg/AudioStamped` | Audio input                               |
-| `/silero_vad/vad`              | `std_msgs/msg/Float32MultiArray`     | Detected speech segments (16 kHz float32) |
+| `/silero_vad/vad`              | `audio_common_msgs/msg/AudioStamped` | Detected speech segments (16 kHz mono float32) |
 | `/silero_vad/enable_vad`       | `std_srvs/srv/SetBool`               | Enables/disables VAD                      |
 
 In a namespace such as `whisper`, the topics are `/whisper/vad` and `/whisper/enable_vad`.

@@ -35,14 +35,11 @@ find_package(rclcpp_lifecycle REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(audio_common_msgs REQUIRED)
+find_package(audio_common_dsp REQUIRED)
 find_package(onnxruntime_vendor REQUIRED)
 find_package(huggingface_hub_cpp REQUIRED)
-find_library(PORTAUDIO_LIB portaudio REQUIRED)
 
-include_directories(
-  include
-  ${PORTAUDIO_INCLUDE_DIR}
-)
+include_directories(include)
 
 # silero_vad_node
 add_executable(silero_vad_node
@@ -55,7 +52,6 @@ add_executable(silero_vad_node
   src/silero_vad_utils/download_model.cpp
 )
 target_link_libraries(silero_vad_node
-  ${PORTAUDIO_LIB}
   rclcpp::rclcpp
   rclcpp_lifecycle::rclcpp_lifecycle
   onnxruntime::onnxruntime
@@ -63,6 +59,7 @@ target_link_libraries(silero_vad_node
   ${std_msgs_TARGETS}
   ${std_srvs_TARGETS}
   ${audio_common_msgs_TARGETS}
+  audio_common_dsp::audio_common_dsp
 )
 
 # Emit DT_RPATH instead of DT_RUNPATH so the ONNX Runtime directory chosen at
@@ -95,7 +92,6 @@ if(BUILD_TESTING)
     src/silero_vad_utils/download_model.cpp)
   target_include_directories(test_silero_vad_node PRIVATE include)
   target_link_libraries(test_silero_vad_node
-    ${PORTAUDIO_LIB}
     rclcpp::rclcpp
     rclcpp_lifecycle::rclcpp_lifecycle
     onnxruntime::onnxruntime
@@ -103,6 +99,7 @@ if(BUILD_TESTING)
     ${std_msgs_TARGETS}
     ${std_srvs_TARGETS}
     ${audio_common_msgs_TARGETS}
+    audio_common_dsp::audio_common_dsp
   )
   target_link_options(test_silero_vad_node PRIVATE "-Wl,--disable-new-dtags")
 

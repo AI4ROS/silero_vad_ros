@@ -25,7 +25,9 @@
 #include <atomic>
 #include <chrono>
 #include <deque>
+#include <limits>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <unistd.h>
@@ -33,8 +35,9 @@
 
 #include <rclcpp/rclcpp.hpp>
 
+#include "audio_common_dsp/sample_format.hpp"
+#include "audio_common_msgs/msg/audio_stamped.hpp"
 #include "std_msgs/msg/empty.hpp"
-#include "std_msgs/msg/float32_multi_array.hpp"
 
 #include "silero_vad/silero_vad_node.hpp"
 #include "silero_vad/vad_predictor.hpp"
@@ -46,12 +49,15 @@ namespace {
 class ScriptedVadPredictor : public silero_vad::VadPredictor {
 public:
   void push(const silero_vad::Timestamp &timestamp) {
+    std::lock_guard<std::mutex> lock(this->mutex_);
     this->timestamps_.push_back(timestamp);
   }
 
   void reset_states() override {}
 
-  silero_vad::Timestamp predict(const std::vector<float> &) override {
+  silero_vad::Timestamp predict(const std::vector<float> &frame) override {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    this->frames_.push_back(frame);
     if (this->timestamps_.empty()) {
       return silero_vad::Timestamp();
     }
@@ -63,8 +69,20 @@ public:
     return silero_vad::Timestamp(start, end, speech_prob);
   }
 
+  std::size_t frame_count() const {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    return this->frames_.size();
+  }
+
+  std::vector<float> frame(std::size_t index) const {
+    std::lock_guard<std::mutex> lock(this->mutex_);
+    return this->frames_.at(index);
+  }
+
 private:
+  mutable std::mutex mutex_;
   std::deque<silero_vad::Timestamp> timestamps_;
+  std::vector<std::vector<float>> frames_;
 };
 
 class TestSileroVadNode : public silero_vad::SileroVadNode {
@@ -92,9 +110,13 @@ public:
               this->speech_started_count_.fetch_add(1);
             });
     this->vad_subscription_ =
-        this->create_subscription<std_msgs::msg::Float32MultiArray>(
+        this->create_subscription<audio_common_msgs::msg::AudioStamped>(
             "vad", 10,
-            [this](const std_msgs::msg::Float32MultiArray::SharedPtr) {
+            [this](const audio_common_msgs::msg::AudioStamped::SharedPtr msg) {
+              {
+                std::lock_guard<std::mutex> lock(this->audio_mutex_);
+                this->last_audio_ = *msg;
+              }
               this->vad_audio_count_.fetch_add(1);
             });
   }
@@ -104,13 +126,37 @@ public:
   }
   int vad_audio_count() const { return this->vad_audio_count_.load(); }
 
+  audio_common_msgs::msg::AudioStamped last_audio() const {
+    std::lock_guard<std::mutex> lock(this->audio_mutex_);
+    return this->last_audio_;
+  }
+
 private:
   rclcpp::Subscription<std_msgs::msg::Empty>::SharedPtr
       speech_started_subscription_;
-  rclcpp::Subscription<std_msgs::msg::Float32MultiArray>::SharedPtr
+  rclcpp::Subscription<audio_common_msgs::msg::AudioStamped>::SharedPtr
       vad_subscription_;
+  mutable std::mutex audio_mutex_;
+  audio_common_msgs::msg::AudioStamped last_audio_;
   std::atomic<int> speech_started_count_{0};
   std::atomic<int> vad_audio_count_{0};
+};
+
+class AudioPublisherNode : public rclcpp::Node {
+public:
+  AudioPublisherNode() : rclcpp::Node("silero_vad_test_audio_publisher") {
+    this->publisher_ =
+        this->create_publisher<audio_common_msgs::msg::AudioStamped>("audio",
+                                                                     10);
+  }
+
+  rclcpp::Publisher<audio_common_msgs::msg::AudioStamped>::SharedPtr
+  publisher() const {
+    return this->publisher_;
+  }
+
+private:
+  rclcpp::Publisher<audio_common_msgs::msg::AudioStamped>::SharedPtr publisher_;
 };
 
 class SileroVadNodeTest : public ::testing::Test {
@@ -127,9 +173,12 @@ protected:
                   CallbackReturn::SUCCESS);
 
     this->receiver_ = std::make_shared<ReceiverNode>();
+    this->audio_publisher_ = std::make_shared<AudioPublisherNode>();
     this->executor_ =
         std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
+    this->executor_->add_node(this->node_->get_node_base_interface());
     this->executor_->add_node(this->receiver_);
+    this->executor_->add_node(this->audio_publisher_);
     this->spin_thread_ = std::thread([this]() { this->executor_->spin(); });
 
     for (int i = 0;
@@ -145,6 +194,7 @@ protected:
     if (this->spin_thread_.joinable()) {
       this->spin_thread_.join();
     }
+    this->audio_publisher_.reset();
     this->receiver_.reset();
     this->executor_.reset();
     this->node_.reset();
@@ -152,6 +202,7 @@ protected:
 
   std::shared_ptr<TestSileroVadNode> node_;
   std::shared_ptr<ReceiverNode> receiver_;
+  std::shared_ptr<AudioPublisherNode> audio_publisher_;
   std::shared_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
   std::thread spin_thread_;
 };
@@ -186,7 +237,94 @@ TEST_F(SileroVadNodeTest, PublishesSpeechStartedAtOnsetAndAudioAtUtteranceEnd) {
     std::this_thread::sleep_for(20ms);
   }
   EXPECT_EQ(this->receiver_->speech_started_count(), 1);
-  EXPECT_EQ(this->receiver_->vad_audio_count(), 1);
+  ASSERT_EQ(this->receiver_->vad_audio_count(), 1);
+
+  const auto audio = this->receiver_->last_audio();
+  EXPECT_EQ(audio.audio.info.format, audio_common_dsp::kPaFloat32);
+  EXPECT_EQ(audio.audio.info.channels, 1);
+  EXPECT_EQ(audio.audio.info.rate, 16000);
+  EXPECT_EQ(audio.audio.info.chunk, 16512);
+  EXPECT_FALSE(audio.header.stamp.sec == 0 && audio.header.stamp.nanosec == 0);
+
+  const auto &samples = audio.audio.audio_data.float32_data;
+  ASSERT_EQ(samples.size(), 16512u);
+  EXPECT_FLOAT_EQ(samples.front(), 0.01f);
+  EXPECT_FLOAT_EQ(samples[2559], 0.01f);
+  EXPECT_FLOAT_EQ(samples[2560], 0.0f);
+  EXPECT_FLOAT_EQ(samples.back(), 0.0f);
+}
+
+TEST_F(SileroVadNodeTest, ConvertsIncomingFloatAudioWithAudioCommonDsp) {
+  auto *predictor = this->node_->predictor();
+  ASSERT_NE(predictor, nullptr);
+
+  auto publisher = this->audio_publisher_->publisher();
+  for (int i = 0; i < 150 && publisher->get_subscription_count() == 0; i++) {
+    std::this_thread::sleep_for(20ms);
+  }
+  ASSERT_GT(publisher->get_subscription_count(), 0u);
+
+  audio_common_msgs::msg::AudioStamped msg;
+  msg.audio.info.format = audio_common_dsp::kPaFloat32;
+  msg.audio.info.channels = 1;
+  msg.audio.info.rate = 16000;
+  msg.audio.info.chunk = 512;
+  msg.audio.audio_data.float32_data.assign(512, 0.25f);
+  msg.audio.audio_data.float32_data[0] =
+      std::numeric_limits<float>::quiet_NaN();
+  msg.audio.audio_data.float32_data[1] = 2.0f;
+  msg.audio.audio_data.float32_data[2] = -2.0f;
+  msg.audio.audio_data.float32_data[3] = std::numeric_limits<float>::infinity();
+
+  predictor->push(silero_vad::Timestamp(-1, -1, 0.1f));
+  publisher->publish(msg);
+
+  for (int i = 0; i < 100 && predictor->frame_count() == 0; i++) {
+    std::this_thread::sleep_for(20ms);
+  }
+  ASSERT_EQ(predictor->frame_count(), 1u);
+
+  const auto frame = predictor->frame(0);
+  ASSERT_EQ(frame.size(), 512u);
+  EXPECT_FLOAT_EQ(frame[0], 0.0f);
+  EXPECT_FLOAT_EQ(frame[1], 1.0f);
+  EXPECT_FLOAT_EQ(frame[2], -1.0f);
+  EXPECT_FLOAT_EQ(frame[3], 0.0f);
+  EXPECT_FLOAT_EQ(frame[4], 0.25f);
+}
+
+TEST_F(SileroVadNodeTest, ConvertsIncomingInt16AudioWithAudioCommonDsp) {
+  auto *predictor = this->node_->predictor();
+  ASSERT_NE(predictor, nullptr);
+
+  auto publisher = this->audio_publisher_->publisher();
+  for (int i = 0; i < 150 && publisher->get_subscription_count() == 0; i++) {
+    std::this_thread::sleep_for(20ms);
+  }
+  ASSERT_GT(publisher->get_subscription_count(), 0u);
+
+  audio_common_msgs::msg::AudioStamped msg;
+  msg.audio.info.format = audio_common_dsp::kPaInt16;
+  msg.audio.info.channels = 1;
+  msg.audio.info.rate = 16000;
+  msg.audio.info.chunk = 512;
+  msg.audio.audio_data.int16_data.assign(512, 0);
+  msg.audio.audio_data.int16_data[0] = 16384;
+  msg.audio.audio_data.int16_data[1] = -16384;
+
+  predictor->push(silero_vad::Timestamp(-1, -1, 0.1f));
+  publisher->publish(msg);
+
+  for (int i = 0; i < 100 && predictor->frame_count() == 0; i++) {
+    std::this_thread::sleep_for(20ms);
+  }
+  ASSERT_EQ(predictor->frame_count(), 1u);
+
+  const auto frame = predictor->frame(0);
+  ASSERT_EQ(frame.size(), 512u);
+  EXPECT_FLOAT_EQ(frame[0], 0.5f);
+  EXPECT_FLOAT_EQ(frame[1], -0.5f);
+  EXPECT_FLOAT_EQ(frame[2], 0.0f);
 }
 
 } // namespace
