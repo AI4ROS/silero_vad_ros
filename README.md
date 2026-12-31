@@ -18,25 +18,11 @@ This repository provides a set of ROS 2 packages to integrate [Silero VAD](https
 
 ## Table of Contents
 
-1. [Packages](#packages)
-2. [Related Projects](#related-projects)
-3. [Installation](#installation)
-4. [Docker](#docker)
-5. [Usage](#usage)
-6. [Interfaces](#interfaces)
-7. [Params](#params)
-
-## Packages
-
-| Package              | Description                                              |
-| -------------------- | -------------------------------------------------------- |
-| `silero_vad_ros`     | `silero_vad_node` lifecycle node and Silero VAD iterator |
-| `silero_vad_bringup` | Launch file and parameter files                          |
-
-## Related Projects
-
-- [whisper_ros](https://github.com/AI4ROS/whisper_ros) &rarr; Speech-to-text with whisper.cpp using `silero_vad_ros` for VAD.
-- [tinyasr_ros](https://github.com/AI4ROS/tinyasr_ros) &rarr; Lightweight multilingual speech-to-text with tinyasr using `silero_vad_ros` for VAD.
+1. [Installation](#installation)
+2. [Docker](#docker)
+3. [Usage](#usage)
+4. [Interfaces](#interfaces)
+5. [Params](#params)
 
 ## Installation
 
